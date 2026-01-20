@@ -2,8 +2,7 @@ use axum::{Json, http::StatusCode};
 use serde::Deserialize;
 
 use crate::{
-    models::{Role, User},
-    services::jwt_service,
+    services::{auth_service, jwt_service},
 };
 
 #[derive(Deserialize)]
@@ -15,18 +14,22 @@ pub struct LoginRequest {
 pub async fn login(
     Json(payload): Json<LoginRequest>,
 ) -> Result<Json<String>, StatusCode> {
-    // Dummy user (hardcode dulu)
-    let admin = User {
-        id: 1,
-        username: "admin".to_string(),
-        password: "admin123".to_string(),
-        role: Role::ADMIN,
-    };
 
-    if payload.username == admin.username && payload.password == admin.password {
-        let token = jwt_service::generate_token(&admin.username, admin.role);
-        Ok(Json(token))
-    } else {
-        Err(StatusCode::UNAUTHORIZED)
+    let user = auth_service::get_dummy_admin();
+
+    if payload.username != user.username {
+        return Err(StatusCode::UNAUTHORIZED);
     }
+
+    let valid = auth_service::verify_password(
+        &payload.password,
+        &user.password,
+    );
+
+    if !valid {
+        return Err(StatusCode::UNAUTHORIZED);
+    }
+
+    let token = jwt_service::generate_token(&user.username, user.role);
+    Ok(Json(token))
 }
